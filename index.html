@@ -145,6 +145,17 @@
       color: var(--accent);
     }
 
+    .segmented.sub {
+      grid-column: 1 / -1;
+      margin-bottom: 2px;
+      padding: 2px;
+    }
+
+    .segmented.sub button {
+      font-size: 0.78rem;
+      padding: 7px 6px;
+    }
+
     .form-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -396,12 +407,9 @@
 
         <form id="txForm">
           <div id="fields-ingreso" class="form-grid">
-            <div class="field full">
-              <label for="inMetodo">Método de pago</label>
-              <select id="inMetodo">
-                <option value="efectivo">Efectivo</option>
-                <option value="tarjeta">Tarjeta</option>
-              </select>
+            <div class="segmented sub" role="group" aria-label="Método de pago">
+              <button type="button" class="active" data-method="efectivo">Efectivo</button>
+              <button type="button" data-method="tarjeta">Tarjeta</button>
             </div>
 
             <div class="field">
@@ -636,6 +644,7 @@
 
     let state = loadState();
     let currentMode = "ingreso";
+    let currentMethod = "efectivo";
 
     const fmt = (n) => {
       const val = Number(n) || 0;
@@ -795,14 +804,16 @@
     }
 
     function syncIngresoFields() {
-      const metodo = document.getElementById("inMetodo").value;
-      const isCash = metodo === "efectivo";
+      const isCash = currentMethod === "efectivo";
+      document.querySelectorAll(".segmented.sub button").forEach(b => {
+        b.classList.toggle("active", b.dataset.method === currentMethod);
+      });
       document.getElementById("wrapPagoCon").classList.toggle("hide", !isCash);
       document.getElementById("wrapBonoTarjeta").classList.toggle("hide", isCash);
       document.getElementById("submitBtn").textContent =
         currentMode === "gasto"
           ? "Guardar gasto"
-          : `Guardar ingreso (${metodo})`;
+          : `Guardar ingreso (${currentMethod})`;
       updateCalcPreview();
     }
 
@@ -810,20 +821,26 @@
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
     });
 
-    document.querySelectorAll(".segmented button").forEach(btn => {
+    document.querySelectorAll(".segmented:not(.sub) button").forEach(btn => {
       btn.addEventListener("click", () => {
         currentMode = btn.dataset.mode;
-        document.querySelectorAll(".segmented button").forEach(b => b.classList.toggle("active", b === btn));
+        document.querySelectorAll(".segmented:not(.sub) button").forEach(b => b.classList.toggle("active", b === btn));
         document.getElementById("fields-ingreso").classList.toggle("hide", currentMode !== "ingreso");
         document.getElementById("fields-gasto").classList.toggle("hide", currentMode !== "gasto");
         syncIngresoFields();
       });
     });
 
+    document.querySelectorAll(".segmented.sub button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        currentMethod = btn.dataset.method;
+        syncIngresoFields();
+      });
+    });
+
     function updateCalcPreview() {
       const box = document.getElementById("calcPreview");
-      const metodo = document.getElementById("inMetodo").value;
-      if (currentMode !== "ingreso" || metodo !== "efectivo") {
+      if (currentMode !== "ingreso" || currentMethod !== "efectivo") {
         box.classList.add("hide");
         return;
       }
@@ -839,7 +856,6 @@
       }
     }
 
-    document.getElementById("inMetodo").addEventListener("change", syncIngresoFields);
     document.getElementById("inTarifa").addEventListener("input", updateCalcPreview);
     document.getElementById("inPagoCon").addEventListener("input", updateCalcPreview);
 
@@ -849,7 +865,7 @@
       const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
       if (currentMode === "ingreso") {
-        const metodo = document.getElementById("inMetodo").value;
+        const metodo = currentMethod;
         const tarifa = parseFloat(document.getElementById("inTarifa").value) || 0;
         const propina = parseFloat(document.getElementById("inPropina").value) || 0;
         const nota = document.getElementById("inNota").value.trim();
