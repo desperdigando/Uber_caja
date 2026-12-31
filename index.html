@@ -121,7 +121,7 @@
 
     .segmented {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(2, 1fr);
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 10px;
@@ -133,9 +133,9 @@
       background: transparent;
       border: none;
       color: var(--muted);
-      font-size: 0.8rem;
+      font-size: 0.82rem;
       font-weight: 600;
-      padding: 8px 4px;
+      padding: 8px 6px;
       border-radius: 8px;
       cursor: pointer;
     }
@@ -390,47 +390,43 @@
     <section id="tab-hoy" class="tab-panel active">
       <div class="card">
         <div class="segmented" role="tablist">
-          <button type="button" class="active" data-mode="efectivo">Efectivo</button>
-          <button type="button" data-mode="tarjeta">Tarjeta</button>
+          <button type="button" class="active" data-mode="ingreso">Ingreso</button>
           <button type="button" data-mode="gasto">Gasto</button>
         </div>
 
         <form id="txForm">
-          <div id="fields-efectivo" class="form-grid">
-            <div class="field">
-              <label for="efTarifa">Tarifa app</label>
-              <input id="efTarifa" type="number" step="0.01" inputmode="decimal" placeholder="0.00" />
+          <div id="fields-ingreso" class="form-grid">
+            <div class="field full">
+              <label for="inMetodo">Método de pago</label>
+              <select id="inMetodo">
+                <option value="efectivo">Efectivo</option>
+                <option value="tarjeta">Tarjeta</option>
+              </select>
             </div>
-            <div class="field">
-              <label for="efPagoCon">Pagó con (opcional)</label>
-              <input id="efPagoCon" type="number" step="0.01" inputmode="decimal" placeholder="0.00" />
-            </div>
-            <div class="field">
-              <label for="efPropina">Propina (opcional)</label>
-              <input id="efPropina" type="number" step="0.01" inputmode="decimal" placeholder="0.00" />
-            </div>
-            <div class="field">
-              <label for="efNota">Nota (opcional)</label>
-              <input id="efNota" type="text" placeholder="Ej. Zona norte" />
-            </div>
-          </div>
 
-          <div id="fields-tarjeta" class="form-grid hide">
             <div class="field">
-              <label for="tjTarifa">Tarifa app</label>
-              <input id="tjTarifa" type="number" step="0.01" inputmode="decimal" placeholder="0.00" />
+              <label for="inTarifa">Tarifa app</label>
+              <input id="inTarifa" type="number" step="0.01" inputmode="decimal" placeholder="0.00" />
             </div>
-            <div class="field">
-              <label for="tjPropina">Propina (opcional)</label>
-              <input id="tjPropina" type="number" step="0.01" inputmode="decimal" placeholder="0.00" />
+
+            <div class="field" id="wrapPagoCon">
+              <label for="inPagoCon">Pagó con (opcional)</label>
+              <input id="inPagoCon" type="number" step="0.01" inputmode="decimal" placeholder="0.00" />
             </div>
-            <div class="field">
-              <label for="tjBono">Bono / Devolución app</label>
-              <input id="tjBono" type="number" step="0.01" inputmode="decimal" placeholder="0.00" />
+
+            <div class="field" id="wrapBonoTarjeta">
+              <label for="inBono">Bono / Devolución app</label>
+              <input id="inBono" type="number" step="0.01" inputmode="decimal" placeholder="0.00" />
             </div>
+
             <div class="field">
-              <label for="tjNota">Nota (opcional)</label>
-              <input id="tjNota" type="text" placeholder="Ej. Viaje corto" />
+              <label for="inPropina">Propina (opcional)</label>
+              <input id="inPropina" type="number" step="0.01" inputmode="decimal" placeholder="0.00" />
+            </div>
+
+            <div class="field">
+              <label for="inNota">Nota (opcional)</label>
+              <input id="inNota" type="text" placeholder="Ej. Zona norte" />
             </div>
           </div>
 
@@ -467,7 +463,7 @@
             <strong id="calcValue">$0.00</strong>
           </div>
 
-          <button type="submit" class="btn" id="submitBtn">Guardar viaje (efectivo)</button>
+          <button type="submit" class="btn" id="submitBtn">Guardar ingreso (efectivo)</button>
         </form>
       </div>
 
@@ -639,17 +635,14 @@
     };
 
     let state = loadState();
-    let currentMode = "efectivo";
+    let currentMode = "ingreso";
 
     const fmt = (n) => {
       const val = Number(n) || 0;
       return (val < 0 ? "-$" : "$") + Math.abs(val).toFixed(2);
     };
 
-    const todayISO = () => {
-      const d = new Date();
-      return d.toISOString().slice(0, 10);
-    };
+    const todayISO = () => new Date().toISOString().slice(0, 10);
 
     function loadState() {
       try {
@@ -801,6 +794,18 @@
       document.querySelectorAll("nav.bottom-nav button").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
     }
 
+    function syncIngresoFields() {
+      const metodo = document.getElementById("inMetodo").value;
+      const isCash = metodo === "efectivo";
+      document.getElementById("wrapPagoCon").classList.toggle("hide", !isCash);
+      document.getElementById("wrapBonoTarjeta").classList.toggle("hide", isCash);
+      document.getElementById("submitBtn").textContent =
+        currentMode === "gasto"
+          ? "Guardar gasto"
+          : `Guardar ingreso (${metodo})`;
+      updateCalcPreview();
+    }
+
     document.querySelectorAll("nav.bottom-nav button").forEach(btn => {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
     });
@@ -809,21 +814,21 @@
       btn.addEventListener("click", () => {
         currentMode = btn.dataset.mode;
         document.querySelectorAll(".segmented button").forEach(b => b.classList.toggle("active", b === btn));
-        ["efectivo", "tarjeta", "gasto"].forEach(m => {
-          document.getElementById("fields-" + m).classList.toggle("hide", m !== currentMode);
-        });
-        document.getElementById("submitBtn").textContent =
-          currentMode === "efectivo" ? "Guardar viaje (efectivo)" :
-          currentMode === "tarjeta" ? "Guardar viaje (tarjeta)" : "Guardar gasto";
-        updateCalcPreview();
+        document.getElementById("fields-ingreso").classList.toggle("hide", currentMode !== "ingreso");
+        document.getElementById("fields-gasto").classList.toggle("hide", currentMode !== "gasto");
+        syncIngresoFields();
       });
     });
 
     function updateCalcPreview() {
       const box = document.getElementById("calcPreview");
-      if (currentMode !== "efectivo") { box.classList.add("hide"); return; }
-      const tarifa = parseFloat(document.getElementById("efTarifa").value) || 0;
-      const pagoCon = parseFloat(document.getElementById("efPagoCon").value) || 0;
+      const metodo = document.getElementById("inMetodo").value;
+      if (currentMode !== "ingreso" || metodo !== "efectivo") {
+        box.classList.add("hide");
+        return;
+      }
+      const tarifa = parseFloat(document.getElementById("inTarifa").value) || 0;
+      const pagoCon = parseFloat(document.getElementById("inPagoCon").value) || 0;
       if (tarifa > 0 && pagoCon > 0) {
         const diff = pagoCon - tarifa;
         box.classList.remove("hide");
@@ -834,47 +839,49 @@
       }
     }
 
-    document.getElementById("efTarifa").addEventListener("input", updateCalcPreview);
-    document.getElementById("efPagoCon").addEventListener("input", updateCalcPreview);
+    document.getElementById("inMetodo").addEventListener("change", syncIngresoFields);
+    document.getElementById("inTarifa").addEventListener("input", updateCalcPreview);
+    document.getElementById("inPagoCon").addEventListener("input", updateCalcPreview);
 
     document.getElementById("txForm").addEventListener("submit", e => {
       e.preventDefault();
       const date = document.getElementById("activeDate").value || todayISO();
       const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
-      if (currentMode === "efectivo") {
-        const tarifa = parseFloat(document.getElementById("efTarifa").value) || 0;
-        const pagoCon = parseFloat(document.getElementById("efPagoCon").value) || 0;
-        const propina = parseFloat(document.getElementById("efPropina").value) || 0;
-        const nota = document.getElementById("efNota").value.trim();
-        if (tarifa <= 0) return;
+      if (currentMode === "ingreso") {
+        const metodo = document.getElementById("inMetodo").value;
+        const tarifa = parseFloat(document.getElementById("inTarifa").value) || 0;
+        const propina = parseFloat(document.getElementById("inPropina").value) || 0;
+        const nota = document.getElementById("inNota").value.trim();
 
-        let debtDelta = 0;
-        let cashDelta = tarifa + propina;
-        if (pagoCon > 0 && pagoCon < tarifa) {
-          debtDelta = pagoCon - tarifa;
-          cashDelta = pagoCon + propina;
+        if (metodo === "efectivo") {
+          const pagoCon = parseFloat(document.getElementById("inPagoCon").value) || 0;
+          if (tarifa <= 0 && propina <= 0) return;
+
+          let debtDelta = 0;
+          let cashDelta = tarifa + propina;
+          if (pagoCon > 0 && pagoCon < tarifa) {
+            debtDelta = pagoCon - tarifa;
+            cashDelta = pagoCon + propina;
+          }
+          state.txs.push({
+            id, date, type: "efectivo",
+            title: nota || "Ingreso efectivo",
+            detail: propina ? `Tarifa ${fmt(tarifa)} + propina ${fmt(propina)}` : `Tarifa ${fmt(tarifa)}`,
+            cashDelta, bankDelta: 0, debtDelta
+          });
+          if (tarifa > 0) bumpAutoMetas();
+        } else {
+          const bono = parseFloat(document.getElementById("inBono").value) || 0;
+          if (tarifa <= 0 && propina <= 0 && bono <= 0) return;
+          state.txs.push({
+            id, date, type: "tarjeta",
+            title: nota || "Ingreso tarjeta",
+            detail: `App ${fmt(tarifa)}${propina ? ` + prop ${fmt(propina)}` : ""}${bono ? ` + bono ${fmt(bono)}` : ""}`,
+            cashDelta: 0, bankDelta: tarifa + propina + bono, debtDelta: 0
+          });
+          if (tarifa > 0) bumpAutoMetas();
         }
-        state.txs.push({
-          id, date, type: "efectivo",
-          title: nota || "Viaje efectivo",
-          detail: propina ? `Tarifa ${fmt(tarifa)} + propina ${fmt(propina)}` : `Tarifa ${fmt(tarifa)}`,
-          cashDelta, bankDelta: 0, debtDelta
-        });
-        bumpAutoMetas();
-      } else if (currentMode === "tarjeta") {
-        const tarifa = parseFloat(document.getElementById("tjTarifa").value) || 0;
-        const propina = parseFloat(document.getElementById("tjPropina").value) || 0;
-        const bono = parseFloat(document.getElementById("tjBono").value) || 0;
-        const nota = document.getElementById("tjNota").value.trim();
-        if (tarifa <= 0 && bono <= 0) return;
-        state.txs.push({
-          id, date, type: "tarjeta",
-          title: nota || "Viaje tarjeta",
-          detail: `App ${fmt(tarifa)}${propina ? ` + prop ${fmt(propina)}` : ""}${bono ? ` + bono ${fmt(bono)}` : ""}`,
-          cashDelta: 0, bankDelta: tarifa + propina + bono, debtDelta: 0
-        });
-        if (tarifa > 0) bumpAutoMetas();
       } else {
         const monto = parseFloat(document.getElementById("gsMonto").value) || 0;
         const cuenta = document.getElementById("gsCuenta").value;
@@ -892,7 +899,7 @@
       }
 
       e.target.reset();
-      updateCalcPreview();
+      syncIngresoFields();
       saveState();
       renderAll();
     });
@@ -1034,6 +1041,7 @@
     document.getElementById("filterType").addEventListener("change", renderCorte);
     document.getElementById("filterScope").addEventListener("change", renderCorte);
 
+    syncIngresoFields();
     renderAll();
   </script>
 </body>
